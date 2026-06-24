@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NASA Explorer</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:Arial, Helvetica, sans-serif;
+    background:#0a0f1f;
+    color:white;
+}
+
+header{
+    background:linear-gradient(135deg,#06142f,#0d3b78);
+    padding:20px;
+    text-align:center;
+}
+
+header h1{
+    color:#4db8ff;
+}
+
+.container{
+    max-width:1200px;
+    margin:auto;
+    padding:20px;
+}
+
+.controls{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    justify-content:center;
+    margin-bottom:20px;
+}
+
+input[type="date"]{
+    padding:10px;
+    border:none;
+    border-radius:8px;
+}
+
+button{
+    padding:10px 15px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    background:#1976d2;
+    color:white;
+}
+
+button:hover{
+    background:#2196f3;
+}
+
+.card{
+    background:#10192e;
+    border-radius:15px;
+    padding:20px;
+    margin-top:20px;
+}
+
+img{
+    width:100%;
+    border-radius:12px;
+    margin-top:15px;
+}
+
+iframe{
+    width:100%;
+    height:600px;
+    border:none;
+    border-radius:12px;
+    margin-top:15px;
+}
+
+#descricao{
+    margin-top:20px;
+    line-height:1.7;
+}
+
+.favoritos{
+    margin-top:30px;
+}
+
+.favoritos h2{
+    color:#4db8ff;
+    margin-bottom:15px;
+}
+
+.favorito-item{
+    background:#172542;
+    padding:12px;
+    border-radius:8px;
+    margin-bottom:10px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+.favorito-item span{
+    cursor:pointer;
+}
+
+.loading{
+    text-align:center;
+    margin:30px;
+}
+</style>
+</head>
+<body>
+
+<header>
+    <h1>🚀 NASA Explorer</h1>
+    <p>Explore as imagens astronômicas da NASA</p>
+</header>
+
+<div class="container">
+
+    <div class="controls">
+        <input type="date" id="dataSelecionada">
+        <button onclick="buscarImagem()">Buscar Data</button>
+        <button onclick="favoritar()">⭐ Favoritar</button>
+    </div>
+
+    <div id="resultado" class="card">
+        <p class="loading">Carregando...</p>
+    </div>
+
+    <div class="favoritos card">
+        <h2>⭐ Favoritos</h2>
+        <div id="listaFavoritos"></div>
+    </div>
+
+</div>
+
+<script>
+
+const API_KEY = "gTiZoSbQmMx98yUUwFyFsCAVHjp9TUS8WCpgJuJc";
+
+let imagemAtual = null;
+
+async function buscarImagem() {
+
+    const data = document.getElementById("dataSelecionada").value;
+
+    let url = `https://api.nasa.gov/planetary/apod?api_key=${API_KEY}`;
+
+    if(data){
+        url += `&date=${data}`;
+    }
+
+    document.getElementById("resultado").innerHTML =
+    "<p class='loading'>Carregando dados da NASA...</p>";
+
+    try{
+
+        const resposta = await fetch(url);
+        const dados = await resposta.json();
+
+        imagemAtual = dados;
+
+        let mediaHTML = "";
+
+        if(dados.media_type === "image"){
+            mediaHTML = `
+                <img src="${dados.url}" alt="${dados.title}">
+            `;
+        }else{
+            mediaHTML = `
+                <iframe src="${dados.url}" allowfullscreen></iframe>
+            `;
+        }
+
+        document.getElementById("resultado").innerHTML = `
+            <h2>${dados.title}</h2>
+            <p><strong>Data:</strong> ${dados.date}</p>
+            ${mediaHTML}
+            <div id="descricao">
+                ${dados.explanation}
+            </div>
+        `;
+
+    }catch(error){
+
+        document.getElementById("resultado").innerHTML =
+        "<p>Erro ao carregar dados da NASA.</p>";
+
+        console.error(error);
+    }
+}
+
+function favoritar(){
+
+    if(!imagemAtual){
+        return;
+    }
+
+    let favoritos =
+        JSON.parse(localStorage.getItem("nasaFavoritos")) || [];
+
+    const existe = favoritos.find(
+        item => item.date === imagemAtual.date
+    );
+
+    if(!existe){
+        favoritos.push({
+            date: imagemAtual.date,
+            title: imagemAtual.title
+        });
+
+        localStorage.setItem(
+            "nasaFavoritos",
+            JSON.stringify(favoritos)
+        );
+    }
+
+    carregarFavoritos();
+}
+
+function carregarFavoritos(){
+
+    const lista =
+        document.getElementById("listaFavoritos");
+
+    const favoritos =
+        JSON.parse(localStorage.getItem("nasaFavoritos")) || [];
+
+    lista.innerHTML = "";
+
+    if(favoritos.length === 0){
+        lista.innerHTML =
+        "<p>Nenhum favorito salvo.</p>";
+        return;
+    }
+
+    favoritos.forEach(item => {
+
+        const div = document.createElement("div");
+
+        div.className = "favorito-item";
+
+        div.innerHTML = `
+            <span onclick="abrirFavorito('${item.date}')">
+                ${item.date} - ${item.title}
+            </span>
+
+            <button onclick="removerFavorito('${item.date}')">
+                Remover
+            </button>
+        `;
+
+        lista.appendChild(div);
+    });
+}
+
+function abrirFavorito(data){
+
+    document.getElementById("dataSelecionada").value = data;
+
+    buscarImagem();
+}
+
+function removerFavorito(data){
+
+    let favoritos =
+        JSON.parse(localStorage.getItem("nasaFavoritos")) || [];
+
+    favoritos = favoritos.filter(
+        item => item.date !== data
+    );
+
+    localStorage.setItem(
+        "nasaFavoritos",
+        JSON.stringify(favoritos)
+    );
+
+    carregarFavoritos();
+}
+
+const hoje = new Date().toISOString().split("T")[0];
+document.getElementById("dataSelecionada").value = hoje;
+
+buscarImagem();
+carregarFavoritos();
+
+</script>
+
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NASA Explorer</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:Arial, Helvetica, sans-serif;
+    background:#0a0f1f;
+    color:white;
+}
+
+header{
+    background:linear-gradient(135deg,#06142f,#0d3b78);
+    padding:20px;
+    text-align:center;
+}
+
+header h1{
+    color:#4db8ff;
+}
+
+.container{
+    max-width:1200px;
+    margin:auto;
+    padding:20px;
+}
+
+.controls{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    justify-content:center;
+    margin-bottom:20px;
+}
+
+input[type="date"]{
+    padding:10px;
+    border:none;
+    border-radius:8px;
+}
+
+button{
+    padding:10px 15px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    background:#1976d2;
+    color:white;
+}
+
+button:hover{
+    background:#2196f3;
+}
+
+.card{
+    background:#10192e;
+    border-radius:15px;
+    padding:20px;
+    margin-top:20px;
+}
+
+img{
+    width:100%;
+    border-radius:12px;
+    margin-top:15px;
+}
+
+iframe{
+    width:100%;
+    height:600px;
+    border:none;
+    border-radius:12px;
+    margin-top:15px;
+}
+
+#descricao{
+    margin-top:20px;
+    line-height:1.7;
+}
+
+.favoritos{
+    margin-top:30px;
+}
+
+.favoritos h2{
+    color:#4db8ff;
+    margin-bottom:15px;
+}
+
+.favorito-item{
+    background:#172542;
+    padding:12px;
+    border-radius:8px;
+    margin-bottom:10px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+.favorito-item span{
+    cursor:pointer;
+}
+
+.loading{
+    text-align:center;
+    margin:30px;
+}
+</style>
+</head>
+<body>
+
+<header>
+    <h1>🚀 NASA Explorer</h1>
+    <p>Explore as imagens astronômicas da NASA</p>
+</header>
+
+<div class="container">
+
+    <div class="controls">
+        <input type="date" id="dataSelecionada">
+        <button onclick="buscarImagem()">Buscar Data</button>
+        <button onclick="favoritar()">⭐ Favoritar</button>
+    </div>
+
+    <div id="resultado" class="card">
+        <p class="loading">Carregando...</p>
+    </div>
+
+    <div class="favoritos card">
+        <h2>⭐ Favoritos</h2>
+        <div id="listaFavoritos"></div>
+    </div>
+
+</div>
+
+<script>
+
+const API_KEY = "gTiZoSbQmMx98yUUwFyFsCAVHjp9TUS8WCpgJuJc";
+
+let imagemAtual = null;
+
+async function buscarImagem() {
+
+    const data = document.getElementById("dataSelecionada").value;
+
+    let url = `https://api.nasa.gov/planetary/apod?api_key=${API_KEY}`;
+
+    if(data){
+        url += `&date=${data}`;
+    }
+
+    document.getElementById("resultado").innerHTML =
+    "<p class='loading'>Carregando dados da NASA...</p>";
+
+    try{
+
+        const resposta = await fetch(url);
+        const dados = await resposta.json();
+
+        imagemAtual = dados;
+
+        let mediaHTML = "";
+
+        if(dados.media_type === "image"){
+            mediaHTML = `
+                <img src="${dados.url}" alt="${dados.title}">
+            `;
+        }else{
+            mediaHTML = `
+                <iframe src="${dados.url}" allowfullscreen></iframe>
+            `;
+        }
+
+        document.getElementById("resultado").innerHTML = `
+            <h2>${dados.title}</h2>
+            <p><strong>Data:</strong> ${dados.date}</p>
+            ${mediaHTML}
+            <div id="descricao">
+                ${dados.explanation}
+            </div>
+        `;
+
+    }catch(error){
+
+        document.getElementById("resultado").innerHTML =
+        "<p>Erro ao carregar dados da NASA.</p>";
+
+        console.error(error);
+    }
+}
+
+function favoritar(){
+
+    if(!imagemAtual){
+        return;
+    }
+
+    let favoritos =
+        JSON.parse(localStorage.getItem("nasaFavoritos")) || [];
+
+    const existe = favoritos.find(
+        item => item.date === imagemAtual.date
+    );
+
+    if(!existe){
+        favoritos.push({
+            date: imagemAtual.date,
+            title: imagemAtual.title
+        });
+
+        localStorage.setItem(
+            "nasaFavoritos",
+            JSON.stringify(favoritos)
+        );
+    }
+
+    carregarFavoritos();
+}
+
+function carregarFavoritos(){
+
+    const lista =
+        document.getElementById("listaFavoritos");
+
+    const favoritos =
+        JSON.parse(localStorage.getItem("nasaFavoritos")) || [];
+
+    lista.innerHTML = "";
+
+    if(favoritos.length === 0){
+        lista.innerHTML =
+        "<p>Nenhum favorito salvo.</p>";
+        return;
+    }
+
+    favoritos.forEach(item => {
+
+        const div = document.createElement("div");
+
+        div.className = "favorito-item";
+
+        div.innerHTML = `
+            <span onclick="abrirFavorito('${item.date}')">
+                ${item.date} - ${item.title}
+            </span>
+
+            <button onclick="removerFavorito('${item.date}')">
+                Remover
+            </button>
+        `;
+
+        lista.appendChild(div);
+    });
+}
+
+function abrirFavorito(data){
+
+    document.getElementById("dataSelecionada").value = data;
+
+    buscarImagem();
+}
+
+function removerFavorito(data){
+
+    let favoritos =
+        JSON.parse(localStorage.getItem("nasaFavoritos")) || [];
+
+    favoritos = favoritos.filter(
+        item => item.date !== data
+    );
+
+    localStorage.setItem(
+        "nasaFavoritos",
+        JSON.stringify(favoritos)
+    );
+
+    carregarFavoritos();
+}
+
+const hoje = new Date().toISOString().split("T")[0];
+document.getElementById("dataSelecionada").value = hoje;
+
+buscarImagem();
+carregarFavoritos();
+
+</script>
+
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NASA Explorer</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:Arial, Helvetica, sans-serif;
+    background:#0a0f1f;
+    color:white;
+}
+
+header{
+    background:linear-gradient(135deg,#06142f,#0d3b78);
+    padding:20px;
+    text-align:center;
+}
+
+header h1{
+    color:#4db8ff;
+}
+
+.container{
+    max-width:1200px;
+    margin:auto;
+    padding:20px;
+}
+
+.controls{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    justify-content:center;
+    margin-bottom:20px;
+}
+
+input[type="date"]{
+    padding:10px;
+    border:none;
+    border-radius:8px;
+}
+
+button{
+    padding:10px 15px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    background:#1976d2;
+    color:white;
+}
+
+button:hover{
+    background:#2196f3;
+}
+
+.card{
+    background:#10192e;
+    border-radius:15px;
+    padding:20px;
+    margin-top:20px;
+}
+
+img{
+    width:100%;
+    border-radius:12px;
+    margin-top:15px;
+}
+
+iframe{
+    width:100%;
+    height:600px;
+    border:none;
+    border-radius:12px;
+    margin-top:15px;
+}
+
+#descricao{
+    margin-top:20px;
+    line-height:1.7;
+}
+
+.favoritos{
+    margin-top:30px;
+}
+
+.favoritos h2{
+    color:#4db8ff;
+    margin-bottom:15px;
+}
+
+.favorito-item{
+    background:#172542;
+    padding:12px;
+    border-radius:8px;
+    margin-bottom:10px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+.favorito-item span{
+    cursor:pointer;
+}
+
+.loading{
+    text-align:center;
+    margin:30px;
+}
+</style>
+</head>
+<body>
+
+<header>
+    <h1>🚀 NASA Explorer</h1>
+    <p>Explore as imagens astronômicas da NASA</p>
+</header>
+
+<div class="container">
+
+    <div class="controls">
+        <input type="date" id="dataSelecionada">
+        <button onclick="buscarImagem()">Buscar Data</button>
+        <button onclick="favoritar()">⭐ Favoritar</button>
+    </div>
+
+    <div id="resultado" class="card">
+        <p class="loading">Carregando...</p>
+    </div>
+
+    <div class="favoritos card">
+        <h2>⭐ Favoritos</h2>
+        <div id="listaFavoritos"></div>
+    </div>
+
+</div>
+
+<script>
+
+const API_KEY = "gTiZoSbQmMx98yUUwFyFsCAVHjp9TUS8WCpgJuJc";
+
+let imagemAtual = null;
+
+async function buscarImagem() {
+
+    const data = document.getElementById("dataSelecionada").value;
+
+    let url = `https://api.nasa.gov/planetary/apod?api_key=${API_KEY}`;
+
+    if(data){
+        url += `&date=${data}`;
+    }
+
+    document.getElementById("resultado").innerHTML =
+    "<p class='loading'>Carregando dados da NASA...</p>";
+
+    try{
+
+        const resposta = await fetch(url);
+        const dados = await resposta.json();
+
+        imagemAtual = dados;
+
+        let mediaHTML = "";
+
+        if(dados.media_type === "image"){
+            mediaHTML = `
+                <img src="${dados.url}" alt="${dados.title}">
+            `;
+        }else{
+            mediaHTML = `
+                <iframe src="${dados.url}" allowfullscreen></iframe>
+            `;
+        }
+
+        document.getElementById("resultado").innerHTML = `
+            <h2>${dados.title}</h2>
+            <p><strong>Data:</strong> ${dados.date}</p>
+            ${mediaHTML}
+            <div id="descricao">
+                ${dados.explanation}
+            </div>
+        `;
+
+    }catch(error){
+
+        document.getElementById("resultado").innerHTML =
+        "<p>Erro ao carregar dados da NASA.</p>";
+
+        console.error(error);
+    }
+}
+
+function favoritar(){
+
+    if(!imagemAtual){
+        return;
+    }
+
+    let favoritos =
+        JSON.parse(localStorage.getItem("nasaFavoritos")) || [];
+
+    const existe = favoritos.find(
+        item => item.date === imagemAtual.date
+    );
+
+    if(!existe){
+        favoritos.push({
+            date: imagemAtual.date,
+            title: imagemAtual.title
+        });
+
+        localStorage.setItem(
+            "nasaFavoritos",
+            JSON.stringify(favoritos)
+        );
+    }
+
+    carregarFavoritos();
+}
+
+function carregarFavoritos(){
+
+    const lista =
+        document.getElementById("listaFavoritos");
+
+    const favoritos =
+        JSON.parse(localStorage.getItem("nasaFavoritos")) || [];
+
+    lista.innerHTML = "";
+
+    if(favoritos.length === 0){
+        lista.innerHTML =
+        "<p>Nenhum favorito salvo.</p>";
+        return;
+    }
+
+    favoritos.forEach(item => {
+
+        const div = document.createElement("div");
+
+        div.className = "favorito-item";
+
+        div.innerHTML = `
+            <span onclick="abrirFavorito('${item.date}')">
+                ${item.date} - ${item.title}
+            </span>
+
+            <button onclick="removerFavorito('${item.date}')">
+                Remover
+            </button>
+        `;
+
+        lista.appendChild(div);
+    });
+}
+
+function abrirFavorito(data){
+
+    document.getElementById("dataSelecionada").value = data;
+
+    buscarImagem();
+}
+
+function removerFavorito(data){
+
+    let favoritos =
+        JSON.parse(localStorage.getItem("nasaFavoritos")) || [];
+
+    favoritos = favoritos.filter(
+        item => item.date !== data
+    );
+
+    localStorage.setItem(
+        "nasaFavoritos",
+        JSON.stringify(favoritos)
+    );
+
+    carregarFavoritos();
+}
+
+const hoje = new Date().toISOString().split("T")[0];
+document.getElementById("dataSelecionada").value = hoje;
+
+buscarImagem();
+carregarFavoritos();
+
+</script>
+
+</body>
+</html>
